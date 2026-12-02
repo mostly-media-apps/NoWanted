@@ -192,31 +192,34 @@
     const tokens = [...sites.flatMap((i) => [i.host, ...Object.keys(ALIAS).filter((k) => ALIAS[k] === i.host)]), ...handles, ...subs].map(esc);
     const quick = tokens.length ? new RegExp(tokens.join('|'), 'i') : null;
 
-    function test(href, base) {
-      if (!quick || !quick.test(href)) return false;
+    function match(href, base) {
+      if (!quick || !quick.test(href)) return null;
       let u;
       try {
         u = new URL(href, base);
       } catch {
-        return false;
+        return null;
       }
-      if (!/^https?:$/.test(u.protocol)) return false;
+      if (!/^https?:$/.test(u.protocol)) return null;
       const host = canon(siteOf(u.hostname));
       const path = decode(u.pathname).replace(/\/+$/, '').toLowerCase();
+      let listedPath = false;
       for (const s of sites) {
         if (host !== s.host && !host.endsWith('.' + s.host)) continue;
-        if (!s.path || path === s.path || path.startsWith(s.path + '/')) return true;
+        if (!s.path) return 'host';
+        if (path === s.path || path.startsWith(s.path + '/')) listedPath = true;
       }
+      if (listedPath) return 'path';
       const segs = path.split('/').filter(Boolean);
-      if (!segs.length) return false;
-      if (segs[0] === 'r' && segs[1] && subs.has(segs[1])) return true;
+      if (!segs.length) return null;
+      if (segs[0] === 'r' && segs[1] && subs.has(segs[1])) return 'sub';
       const first = segs[0].replace(/^@/, '');
-      if (handles.has(first)) return true;
+      if (handles.has(first)) return 'handle';
       if (PROFILE_DIRS.has(segs[0]) && segs[1]) {
         const who = segs[1].replace(/^@/, '');
-        if (handles.has(who) || handles.has(who.split('.')[0])) return true;
+        if (handles.has(who) || handles.has(who.split('.')[0])) return 'handle';
       }
-      return false;
+      return null;
     }
 
     // "@name" and "r/name" written out in a post count too.
@@ -224,7 +227,7 @@
       ...[...handles].filter((n) => !except?.has(n)).map((n) => `(?<![a-z0-9_])@${esc(n)}(?![a-z0-9_])`),
       ...[...subs].map((n) => `(?<![a-z0-9_/])r/${esc(n)}(?![a-z0-9_])`),
     ];
-    return { any: !!quick, test, terms };
+    return { any: !!quick, match, test: (href, base) => !!match(href, base), terms };
   }
 
   // Takes every "not followed by" rule out of a pattern, nested ones included.

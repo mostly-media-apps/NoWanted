@@ -155,9 +155,32 @@
         'li[class*="LiItemContainer"]', 'section[class*="MediaCard"]',
       ],
       signals: ['[data-e2e="browse-video-desc"]', '[data-e2e="challenge-title"]', 'h1[data-e2e="search-title"]'],
+      search: {
+        path: /^\/search(?:\/video)?\/?$/,
+        results: 'main :is([data-e2e="search_top-item"], [data-e2e="search_video-item"]):has(a:is([href*="/video/"], [href*="/photo/"]))',
+      },
     },
     {
-      hosts: ['instagram.com', 'threads.net', 'threads.com'],
+      hosts: ['instagram.com'],
+      comments: 'ul, [role="dialog"] section, article section',
+      by: 'header a, a[role="link"] span',
+      cards: [
+        'article', '[data-pressable-container="true"]',
+        // In the Reels feed the player and its caption are separate siblings.
+        'main div:has(> [data-virtualized]):has(> :not([data-virtualized]) a[href])',
+        'a[href*="/reel/"]', 'a[href*="/p/"]', 'a[href*="/explore/tags/"]',
+      ],
+      profile: {
+        path: /^\/(?!(?:p|reel|reels|tv|explore|stories|accounts|direct)(?:\/|$))[a-z0-9_.]+(?:\/reels)?\/?$/i,
+        results: 'main a:is([href*="/p/"], [href*="/reel/"]):has(img, video), [role="dialog"] article',
+      },
+      search: {
+        path: /^\/explore\/search\/keyword\/?$/,
+        results: 'main a:is([href*="/p/"], [href*="/reel/"]):has(img, video)',
+      },
+    },
+    {
+      hosts: ['threads.net', 'threads.com'],
       comments: 'ul, [role="dialog"] section, article section',
       by: 'header a, a[role="link"] span',
       cards: [
@@ -285,7 +308,7 @@
       blocks: found?.blocks || null, plain: found?.plain || null, live: found?.live || null, tag: found?.tag || null,
       leave: found?.leave || null, whole: found?.whole || null, main: found?.main || null, thread: found?.thread || null,
       rows: found?.rows || null, elsewhere: found?.elsewhere || null, off: found?.off || null,
-      noHide: found?.noHide === true };
+      noHide: found?.noHide === true, profile: found?.profile || null, search: found?.search || null };
     let fixed = false;
     let sawNoHide = false;
     const lists = { cards, signals };

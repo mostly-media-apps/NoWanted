@@ -2468,8 +2468,6 @@
 
   function pageIsAboutIt() {
     if (pathOff() || isAccountFrame) return false;
-    // Pages on the always-blur list are covered even with page covers off.
-    if (src.any && src.test(location.href)) return true;
     if (!S.hidePages) return false;
     if (hit(G.urlText(location.href))) return true;
     const title = pageTitle();
@@ -2591,6 +2589,7 @@
   // always kept blurred) and adapter.thread (comments / replies / search cards)
   // are hidden while navigation, search and clean sidebars stay usable.
   const SLIDE_SEL = 'ytd-reel-video-renderer, ytm-reel-video-renderer';
+  let aboutResults = null; // tiles on a listed profile or an explicit title search
   const siteAboutBlurs = new Set(); // elements blurred solely because siteAbout is active
 
   function activeSlide() {
@@ -2638,6 +2637,7 @@
       }
     }
     pick(adapter.thread, false);
+    pick(aboutResults, false);
   }
 
   function syncSiteAbout(scope = document) {
@@ -2703,8 +2703,10 @@
   }
 
   function checkPage() {
-    const isListed = enabledHere && !pathOff() && src.any && src.test(location.href);
-    if (isListed) {
+    const listedSource = enabledHere && !pathOff() && src.match(location.href);
+    const profileResults = (listedSource === 'handle' || listedSource === 'path') &&
+      adapter?.profile?.path.test(location.pathname) ? adapter.profile.results : null;
+    if (listedSource && !profileResults) {
       if (siteAbout) clearSiteAbout();
       const wantCover = !pageShown;
       if (wantCover && !pageOn) coverPage();
@@ -2715,7 +2717,14 @@
     }
     if (adapter) {
       if (pageOn) uncoverPage();
-      const wantSite = scanHere && !siteAboutShown && !pageShown && pageIsAboutIt();
+      // A search for the title already tells us the topic, even when individual
+      // results have no accessible text. Keep the search controls usable.
+      const searchResults = S.hidePages && adapter.search?.path.test(location.pathname) &&
+        blatantHit(new URLSearchParams(location.search).get('q')) ? adapter.search.results : null;
+      const results = profileResults || searchResults;
+      if (siteAbout && results !== aboutResults) clearSiteAbout();
+      aboutResults = results;
+      const wantSite = scanHere && !siteAboutShown && !pageShown && (results || pageIsAboutIt());
       if (wantSite) {
         const entered = !siteAbout;
         siteAbout = true;
